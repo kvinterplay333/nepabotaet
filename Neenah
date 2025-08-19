@@ -1,0 +1,528 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local Humanoid = Character:WaitForChild("Humanoid")
+local Camera = workspace.CurrentCamera
+
+-- ===== GUI =====
+local gui = Instance.new("ScreenGui")
+gui.Name = "ParadoxModMenu"
+gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local moddedLabel = Instance.new("TextLabel", gui)
+moddedLabel.Text = "MODDED BY Paradox"
+moddedLabel.TextColor3 = Color3.fromRGB(0, 120, 255)
+moddedLabel.BackgroundTransparency = 1
+moddedLabel.Position = UDim2.new(0, 10, 0, 10)
+moddedLabel.Size = UDim2.new(0, 200, 0, 30)
+moddedLabel.Font = Enum.Font.GothamBold
+moddedLabel.TextSize = 20
+
+local joystick = Instance.new("ImageLabel", gui)
+joystick.Image = "rbxassetid://6031763423"
+joystick.BackgroundTransparency = 1
+joystick.Position = UDim2.new(0, 10, 0, 45)
+joystick.Size = UDim2.new(0, 32, 0, 32)
+
+local mainFrame = Instance.new("Frame", gui)
+mainFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+mainFrame.BorderSizePixel = 0
+mainFrame.Position = UDim2.new(0.5, -200, 0.2, 0)
+mainFrame.Size = UDim2.new(0, 400, 0, 600)
+mainFrame.AnchorPoint = Vector2.new(0.5,0)
+mainFrame.Active = true
+
+-- Реализация drag'n'drop для mainFrame
+do
+    local dragging, dragInput, dragStart, startPos
+
+    mainFrame.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            dragStart = input.Position
+            startPos = mainFrame.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+    mainFrame.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement then
+            dragInput = input
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then
+            local delta = input.Position - dragStart
+            mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+end
+
+local title = Instance.new("TextLabel", mainFrame)
+title.Text = "GamePlay"
+title.TextColor3 = Color3.fromRGB(255,255,255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 22
+title.BackgroundTransparency = 1
+title.Size = UDim2.new(1,0,0,40)
+title.Position = UDim2.new(0,0,0,0)
+
+local function SectionLabel(parent, text, ypos)
+    local lbl = Instance.new("TextLabel", parent)
+    lbl.Text = "▌ " .. text
+    lbl.TextColor3 = Color3.fromRGB(200,50,50)
+    lbl.Font = Enum.Font.GothamSemibold
+    lbl.TextSize = 18
+    lbl.BackgroundTransparency = 1
+    lbl.Position = UDim2.new(0, 10, 0, ypos)
+    lbl.Size = UDim2.new(0.5, 0, 0, 26)
+    return lbl
+end
+
+local y = 50
+
+-- ===== FLY =====
+SectionLabel(mainFrame, "FLY", y)
+local flyBtn = Instance.new("TextButton", mainFrame)
+flyBtn.Text = "Fly                   >"
+flyBtn.TextColor3 = Color3.fromRGB(255,50,50)
+flyBtn.Font = Enum.Font.GothamBold
+flyBtn.TextSize = 16
+flyBtn.BackgroundColor3 = Color3.fromRGB(45,45,45)
+flyBtn.Position = UDim2.new(0.5, 0, 0, y)
+flyBtn.Size = UDim2.new(0.45, -10, 0, 26)
+flyBtn.AnchorPoint = Vector2.new(0,0)
+local flySettings = Instance.new("Frame", mainFrame)
+flySettings.BackgroundTransparency = 1
+flySettings.Position = UDim2.new(0, 24, 0, y+30)
+flySettings.Size = UDim2.new(0.8, 0, 0, 40)
+flySettings.Visible = false
+local flyToggle = Instance.new("TextButton", flySettings)
+flyToggle.Text = "Off"
+flyToggle.TextColor3 = Color3.fromRGB(255,0,0)
+flyToggle.Font = Enum.Font.GothamBold
+flyToggle.TextSize = 15
+flyToggle.BackgroundColor3 = Color3.fromRGB(50,50,50)
+flyToggle.Position = UDim2.new(0,0,0,0)
+flyToggle.Size = UDim2.new(0,50,0,28)
+local flySpeed = Instance.new("TextLabel", flySettings)
+flySpeed.Text = "Скорость: 16"
+flySpeed.Position = UDim2.new(0,60,0,0)
+flySpeed.Size = UDim2.new(0,110,0,28)
+flySpeed.TextColor3 = Color3.fromRGB(255,255,255)
+flySpeed.BackgroundTransparency = 1
+flySpeed.Font = Enum.Font.Gotham
+flySpeed.TextSize = 15
+local flySlider = Instance.new("TextButton", flySettings)
+flySlider.Text = "|--------|"
+flySlider.Position = UDim2.new(0,180,0,0)
+flySlider.Size = UDim2.new(0,100,0,28)
+flySlider.BackgroundColor3 = Color3.fromRGB(60,60,60)
+y = y + 60
+
+flyBtn.MouseButton1Click:Connect(function()
+    flySettings.Visible = not flySettings.Visible
+end)
+
+-- Реализация Fly
+local flying = false
+local flySpeedValue = 16
+local flyConn
+flyToggle.MouseButton1Click:Connect(function()
+    flying = not flying
+    flyToggle.Text = flying and "On" or "Off"
+    flyToggle.TextColor3 = flying and Color3.fromRGB(0,255,0) or Color3.fromRGB(255,0,0)
+
+    if flying then
+        local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        local bv = Instance.new("BodyVelocity")
+        bv.MaxForce = Vector3.new(1,1,1) * 1e5
+        bv.Velocity = Vector3.new(0,0,0)
+        bv.Name = "_ParadoxFly"
+        bv.Parent = root
+
+        flyConn = UserInputService.InputBegan:Connect(function(input, processed)
+            if processed then return end
+            if not flying then return end
+            if input.KeyCode == Enum.KeyCode.W then
+                bv.Velocity = Camera.CFrame.LookVector * flySpeedValue
+            elseif input.KeyCode == Enum.KeyCode.S then
+                bv.Velocity = -Camera.CFrame.LookVector * flySpeedValue
+            elseif input.KeyCode == Enum.KeyCode.A then
+                bv.Velocity = -Camera.CFrame.RightVector * flySpeedValue
+            elseif input.KeyCode == Enum.KeyCode.D then
+                bv.Velocity = Camera.CFrame.RightVector * flySpeedValue
+            elseif input.KeyCode == Enum.KeyCode.Space then
+                bv.Velocity = Vector3.new(0, flySpeedValue, 0)
+            elseif input.KeyCode == Enum.KeyCode.LeftControl then
+                bv.Velocity = Vector3.new(0, -flySpeedValue, 0)
+            end
+        end)
+        UserInputService.InputEnded:Connect(function(input, processed)
+            if not flying then return end
+            bv.Velocity = Vector3.new(0,0,0)
+        end)
+    else
+        local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if root and root:FindFirstChild("_ParadoxFly") then
+            root["_ParadoxFly"]:Destroy()
+        end
+        if flyConn then
+            flyConn:Disconnect()
+            flyConn = nil
+        end
+    end
+end)
+
+-- Реализация слайдера flySpeed
+local function sliderValueFromPos(x, min, max, sliderWidth)
+    x = math.clamp(x, 0, sliderWidth)
+    return math.floor(min + (max-min) * (x/sliderWidth) + 0.5)
+end
+
+do
+    local dragging = false
+    flySlider.MouseButton1Down:Connect(function(x, y)
+        dragging = true
+        local mouse = game:GetService("Players").LocalPlayer:GetMouse()
+        local min, max = 10, 150
+        flySlider.Text = "|--------|"
+        local conn
+        conn = mouse.Move:Connect(function()
+            if dragging then
+                local rel = mouse.X - flySlider.AbsolutePosition.X
+                local val = sliderValueFromPos(rel, min, max, flySlider.AbsoluteSize.X)
+                flySpeed.Text = "Скорость: "..tostring(val)
+                flySpeedValue = val
+            else
+                conn:Disconnect()
+            end
+        end)
+        mouse.Button1Up:Connect(function()
+            dragging = false
+            if conn then conn:Disconnect() end
+        end)
+    end)
+end
+
+-- ===== TP =====
+SectionLabel(mainFrame, "TP", y)
+local tpBtn = Instance.new("TextButton", mainFrame)
+tpBtn.Text = "Tp (XYZ)"
+tpBtn.TextColor3 = Color3.fromRGB(255,50,50)
+tpBtn.Font = Enum.Font.GothamBold
+tpBtn.TextSize = 16
+tpBtn.BackgroundColor3 = Color3.fromRGB(45,45,45)
+tpBtn.Position = UDim2.new(0, 120, 0, y)
+tpBtn.Size = UDim2.new(0.25, 0, 0, 26)
+local tpBox = Instance.new("TextBox", mainFrame)
+tpBox.PlaceholderText = "x y z"
+tpBox.Text = ""
+tpBox.Position = UDim2.new(0, 10, 0, y+28)
+tpBox.Size = UDim2.new(0, 100, 0, 26)
+tpBox.TextColor3 = Color3.fromRGB(255,255,255)
+tpBox.BackgroundColor3 = Color3.fromRGB(40,40,40)
+tpBox.TextSize = 14
+tpBtn.MouseButton1Click:Connect(function()
+    if not LocalPlayer.Character or not LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then return end
+    local x, y, z = tpBox.Text:match("(-?%d+)%s+(-?%d+)%s+(-?%d+)")
+    if x and y and z then
+        LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(tonumber(x), tonumber(y), tonumber(z))
+    end
+end)
+local tpPlayerBtn = Instance.new("TextButton", mainFrame)
+tpPlayerBtn.Text = "TpPlayer >"
+tpPlayerBtn.TextColor3 = Color3.fromRGB(255,50,50)
+tpPlayerBtn.Font = Enum.Font.GothamBold
+tpPlayerBtn.TextSize = 16
+tpPlayerBtn.BackgroundColor3 = Color3.fromRGB(45,45,45)
+tpPlayerBtn.Position = UDim2.new(0, 240, 0, y)
+tpPlayerBtn.Size = UDim2.new(0.3, 0, 0, 26)
+local tpPlayerBox = Instance.new("TextBox", mainFrame)
+tpPlayerBox.PlaceholderText = "PlayerName"
+tpPlayerBox.Text = ""
+tpPlayerBox.Position = UDim2.new(0, 10, 0, y+56)
+tpPlayerBox.Size = UDim2.new(0, 100, 0, 26)
+tpPlayerBox.TextColor3 = Color3.fromRGB(255,255,255)
+tpPlayerBox.BackgroundColor3 = Color3.fromRGB(40,40,40)
+tpPlayerBox.TextSize = 14
+tpPlayerBtn.MouseButton1Click:Connect(function()
+    local target = Players:FindFirstChild(tpPlayerBox.Text)
+    if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+        LocalPlayer.Character.HumanoidRootPart.CFrame = target.Character.HumanoidRootPart.CFrame + Vector3.new(2,0,0)
+    end
+end)
+local tpNotifBtn = Instance.new("TextButton", mainFrame)
+tpNotifBtn.Text = "notifications TPS"
+tpNotifBtn.TextColor3 = Color3.fromRGB(255,50,50)
+tpNotifBtn.Font = Enum.Font.GothamBold
+tpNotifBtn.TextSize = 13
+tpNotifBtn.BackgroundColor3 = Color3.fromRGB(45,45,45)
+tpNotifBtn.Position = UDim2.new(0, 120, 0, y+30)
+tpNotifBtn.Size = UDim2.new(0.45, 0, 0, 22)
+tpNotifBtn.MouseButton1Click:Connect(function()
+    game.StarterGui:SetCore("SendNotification", {
+        Title = "TPS";
+        Text = "Tp is available!";
+        Duration = 2;
+    })
+end)
+y = y + 80
+
+-- ===== INVIS =====
+SectionLabel(mainFrame, "INVIS", y)
+local invisBtn = Instance.new("TextButton", mainFrame)
+invisBtn.Text = "Off"
+invisBtn.TextColor3 = Color3.fromRGB(255,0,0)
+invisBtn.Font = Enum.Font.GothamBold
+invisBtn.TextSize = 15
+invisBtn.BackgroundColor3 = Color3.fromRGB(50,50,50)
+invisBtn.Position = UDim2.new(0.5, 0, 0, y)
+invisBtn.Size = UDim2.new(0.2, 0, 0, 26)
+invisBtn.AnchorPoint = Vector2.new(0,0)
+local isInvisible = false
+invisBtn.MouseButton1Click:Connect(function()
+    isInvisible = not isInvisible
+    invisBtn.Text = isInvisible and "On" or "Off"
+    invisBtn.TextColor3 = isInvisible and Color3.fromRGB(0,255,0) or Color3.fromRGB(255,0,0)
+    for _,v in ipairs(LocalPlayer.Character:GetDescendants()) do
+        if v:IsA("BasePart") and v.Name ~= "HumanoidRootPart" then
+            v.Transparency = isInvisible and 1 or 0
+            if v:FindFirstChildOfClass("Decal") then
+                v:FindFirstChildOfClass("Decal").Transparency = isInvisible and 1 or 0
+            end
+        end
+        if v:IsA("Accessory") then
+            v.Handle.Transparency = isInvisible and 1 or 0
+        end
+    end
+end)
+y = y + 40
+
+-- ===== WALKSPEED =====
+SectionLabel(mainFrame, "WALKSPEED", y)
+local wsBtn = Instance.new("TextButton", mainFrame)
+wsBtn.Text = ">"
+wsBtn.TextColor3 = Color3.fromRGB(255,50,50)
+wsBtn.Font = Enum.Font.GothamBold
+wsBtn.TextSize = 18
+wsBtn.BackgroundColor3 = Color3.fromRGB(45,45,45)
+wsBtn.Position = UDim2.new(0.45, 0, 0, y)
+wsBtn.Size = UDim2.new(0.1, 0, 0, 26)
+local wsSettings = Instance.new("Frame", mainFrame)
+wsSettings.BackgroundTransparency = 1
+wsSettings.Position = UDim2.new(0, 24, 0, y+30)
+wsSettings.Size = UDim2.new(0.8, 0, 0, 40)
+wsSettings.Visible = false
+local wsLabel = Instance.new("TextLabel", wsSettings)
+wsLabel.Text = "Скорость: 16"
+wsLabel.Position = UDim2.new(0,0,0,0)
+wsLabel.Size = UDim2.new(0,110,0,28)
+wsLabel.TextColor3 = Color3.fromRGB(255,255,255)
+wsLabel.BackgroundTransparency = 1
+wsLabel.Font = Enum.Font.Gotham
+wsLabel.TextSize = 15
+local wsSlider = Instance.new("TextButton", wsSettings)
+wsSlider.Text = "|--------|"
+wsSlider.Position = UDim2.new(0,120,0,0)
+wsSlider.Size = UDim2.new(0,100,0,28)
+wsSlider.BackgroundColor3 = Color3.fromRGB(60,60,60)
+wsBtn.MouseButton1Click:Connect(function()
+    wsSettings.Visible = not wsSettings.Visible
+end)
+do
+    local dragging = false
+    wsSlider.MouseButton1Down:Connect(function(x, y)
+        dragging = true
+        local mouse = game:GetService("Players").LocalPlayer:GetMouse()
+        local min, max = 8, 100
+        wsSlider.Text = "|--------|"
+        local conn
+        conn = mouse.Move:Connect(function()
+            if dragging then
+                local rel = mouse.X - wsSlider.AbsolutePosition.X
+                local val = sliderValueFromPos(rel, min, max, wsSlider.AbsoluteSize.X)
+                wsLabel.Text = "Скорость: "..tostring(val)
+                Humanoid.WalkSpeed = val
+            else
+                conn:Disconnect()
+            end
+        end)
+        mouse.Button1Up:Connect(function()
+            dragging = false
+            if conn then conn:Disconnect() end
+        end)
+    end)
+end
+y = y + 60
+
+-- ===== JUMPBOOST =====
+SectionLabel(mainFrame, "JUMPBOOST", y)
+local jumpSlider = Instance.new("TextButton", mainFrame)
+jumpSlider.Text = "|-----|"
+jumpSlider.Position = UDim2.new(0,130,0,y)
+jumpSlider.Size = UDim2.new(0,100,0,28)
+jumpSlider.BackgroundColor3 = Color3.fromRGB(60,60,60)
+do
+    local dragging = false
+    jumpSlider.MouseButton1Down:Connect(function(x, y)
+        dragging = true
+        local mouse = game:GetService("Players").LocalPlayer:GetMouse()
+        local min, max = 16, 250
+        jumpSlider.Text = "|-----|"
+        local conn
+        conn = mouse.Move:Connect(function()
+            if dragging then
+                local rel = mouse.X - jumpSlider.AbsolutePosition.X
+                local val = sliderValueFromPos(rel, min, max, jumpSlider.AbsoluteSize.X)
+                jumpSlider.Text = "Jump: "..tostring(val)
+                Humanoid.JumpPower = val
+            else
+                conn:Disconnect()
+            end
+        end)
+        mouse.Button1Up:Connect(function()
+            dragging = false
+            if conn then conn:Disconnect() end
+        end)
+    end)
+end
+y = y + 40
+
+-- ===== SPECTATE =====
+SectionLabel(mainFrame, "SPECTATE", y)
+local spectateBtn = Instance.new("TextButton", mainFrame)
+spectateBtn.Text = "@"
+spectateBtn.TextColor3 = Color3.fromRGB(255,50,50)
+spectateBtn.Font = Enum.Font.GothamBold
+spectateBtn.TextSize = 17
+spectateBtn.BackgroundColor3 = Color3.fromRGB(45,45,45)
+spectateBtn.Position = UDim2.new(0.5, 0, 0, y)
+spectateBtn.Size = UDim2.new(0.1, 0, 0, 26)
+local spectateBox = Instance.new("TextBox", mainFrame)
+spectateBox.PlaceholderText = "PlayerName"
+spectateBox.Position = UDim2.new(0, 10, 0, y+28)
+spectateBox.Size = UDim2.new(0, 100, 0, 26)
+spectateBox.TextColor3 = Color3.fromRGB(255,255,255)
+spectateBox.BackgroundColor3 = Color3.fromRGB(40,40,40)
+spectateBox.TextSize = 14
+local spectating = false
+spectateBtn.MouseButton1Click:Connect(function()
+    local target = Players:FindFirstChild(spectateBox.Text)
+    if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+        Camera.CameraSubject = target.Character.Humanoid
+        spectating = true
+    end
+end)
+y = y + 40
+
+-- ===== GIVEITEM =====
+SectionLabel(mainFrame, "GIVEITEM", y)
+local giveBtn = Instance.new("TextButton", mainFrame)
+giveBtn.Text = "giveitem id количество"
+giveBtn.TextColor3 = Color3.fromRGB(255,255,255)
+giveBtn.Font = Enum.Font.Gotham
+giveBtn.TextSize = 14
+giveBtn.BackgroundColor3 = Color3.fromRGB(45,45,45)
+giveBtn.Position = UDim2.new(0,130,0,y)
+giveBtn.Size = UDim2.new(0.55, 0, 0, 22)
+-- Демо: просто уведомление, т.к. выдача предметов требует серверной логики
+giveBtn.MouseButton1Click:Connect(function()
+    game.StarterGui:SetCore("SendNotification", {
+        Title = "GiveItem";
+        Text = "Запрос на выдачу отправлен!";
+        Duration = 2;
+    })
+end)
+local itemInfoBtn = Instance.new("TextButton", mainFrame)
+itemInfoBtn.Text = "Item info"
+itemInfoBtn.TextColor3 = Color3.fromRGB(200,200,255)
+itemInfoBtn.Font = Enum.Font.Gotham
+itemInfoBtn.TextSize = 14
+itemInfoBtn.BackgroundColor3 = Color3.fromRGB(45,45,45)
+itemInfoBtn.Position = UDim2.new(0,300,0,y)
+itemInfoBtn.Size = UDim2.new(0.18, 0, 0, 22)
+itemInfoBtn.MouseButton1Click:Connect(function()
+    game.StarterGui:SetCore("SendNotification", {
+        Title = "Info";
+        Text = "Список предметов смотри на wiki";
+        Duration = 2;
+    })
+end)
+y = y + 30
+
+-- ===== GODMODE =====
+SectionLabel(mainFrame, "GODMODE", y)
+local godBtn = Instance.new("TextButton", mainFrame)
+godBtn.Text = "Off"
+godBtn.TextColor3 = Color3.fromRGB(255,0,0)
+godBtn.Font = Enum.Font.GothamBold
+godBtn.TextSize = 15
+godBtn.BackgroundColor3 = Color3.fromRGB(50,50,50)
+godBtn.Position = UDim2.new(0.5, 0, 0, y)
+godBtn.Size = UDim2.new(0.2, 0, 0, 26)
+godBtn.AnchorPoint = Vector2.new(0,0)
+local godmode = false
+godBtn.MouseButton1Click:Connect(function()
+    godmode = not godmode
+    godBtn.Text = godmode and "On" or "Off"
+    godBtn.TextColor3 = godmode and Color3.fromRGB(0,255,0) or Color3.fromRGB(255,0,0)
+    if godmode then
+        Humanoid.MaxHealth = math.huge
+        Humanoid.Health = math.huge
+        Humanoid.HealthChanged:Connect(function(hp)
+            if godmode and hp < math.huge then
+                Humanoid.Health = math.huge
+            end
+        end)
+    else
+        Humanoid.MaxHealth = 100
+        Humanoid.Health = 100
+    end
+end)
+y = y + 40
+
+-- ===== NOCLIP =====
+SectionLabel(mainFrame, "NOCLIP", y)
+local noclipV1Btn = Instance.new("TextButton", mainFrame)
+noclipV1Btn.Text = "V1off"
+noclipV1Btn.TextColor3 = Color3.fromRGB(255,0,0)
+noclipV1Btn.Font = Enum.Font.GothamBold
+noclipV1Btn.TextSize = 15
+noclipV1Btn.BackgroundColor3 = Color3.fromRGB(50,50,50)
+noclipV1Btn.Position = UDim2.new(0,120,0,y)
+noclipV1Btn.Size = UDim2.new(0.15,0,0,26)
+local noclipV2Btn = Instance.new("TextButton", mainFrame)
+noclipV2Btn.Text = "V2off"
+noclipV2Btn.TextColor3 = Color3.fromRGB(255,0,0)
+noclipV2Btn.Font = Enum.Font.GothamBold
+noclipV2Btn.TextSize = 15
+noclipV2Btn.BackgroundColor3 = Color3.fromRGB(50,50,50)
+noclipV2Btn.Position = UDim2.new(0,170,0,y)
+noclipV2Btn.Size = UDim2.new(0.15,0,0,26)
+
+local noclipV1 = false
+local noclipV2 = false
+noclipV1Btn.MouseButton1Click:Connect(function()
+    noclipV1 = not noclipV1
+    noclipV1Btn.Text = noclipV1 and "V1on" or "V1off"
+    noclipV1Btn.TextColor3 = noclipV1 and Color3.fromRGB(0,255,0) or Color3.fromRGB(255,0,0)
+end)
+noclipV2Btn.MouseButton1Click:Connect(function()
+    noclipV2 = not noclipV2
+    noclipV2Btn.Text = noclipV2 and "V2on" or "V2off"
+    noclipV2Btn.TextColor3 = noclipV2 and Color3.fromRGB(0,255,0) or Color3.fromRGB(255,0,0)
+end)
+game:GetService("RunService").Stepped:Connect(function()
+    if noclipV1 or noclipV2 then
+        for _,v in pairs(LocalPlayer.Character:GetDescendants()) do
+            if v:IsA("BasePart") and v.CanCollide == true then
+                v.CanCollide = false
+            end
+        end
+    end
+end)
